@@ -1,0 +1,12 @@
+{
+	"authors": [
+		"nikita"
+	],
+	"copyright": "Copyright © 2026, nikita",
+	"description": "A Wavetable generator.",
+	"license": "MIT",
+	"name": "wavegen",
+	"sourcePaths": ["."],
+	"importPaths": ["."],
+    "targetPath": "bin",
+}
