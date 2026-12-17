@@ -1,5 +1,7 @@
 import std.stdio;
 import std.math;
+import std.random;
+import std.algorithm;
 
 enum FRAME_SIZE = 2048;
 enum NUM_FRAMES = 64;
@@ -21,6 +23,13 @@ align(1) struct WavHeader {
     uint dataSize;
 }
 
+align(1) struct WtHeader {
+    char[4] vawt = "vawt";
+    uint waveSize = FRAME_SIZE;
+    ushort waveCount = NUM_FRAMES;
+    ushort flags = 0;
+}
+
 void saveWav(string filename, float[] samples) {
     auto file = File(filename, "wb");
 
@@ -35,8 +44,27 @@ void saveWav(string filename, float[] samples) {
     file.rawWrite(samples);
 }
 
+void saveWt(string filename, float[] samples) {
+    auto file = File(filename, "wb");
+
+    WtHeader header;
+
+    file.rawWrite((&header)[0 .. 1]);
+
+    file.rawWrite(samples);
+}
+
 void main() {
     float[] buffer = new float[FRAME_SIZE * NUM_FRAMES];
+    
+    int[][] coef = new int[][](20, 2);
+
+    foreach (harm; 0..20) {
+        coef[harm][0] = cast(int)(uniform01() * 10);
+        coef[harm][1] = cast(int)(uniform01() * 10);
+    }
+
+    float mx = 0.0f;
 
     foreach (frame; 0..NUM_FRAMES) {
         float morph = cast(float)frame / cast(float)(NUM_FRAMES - 1);
@@ -44,33 +72,20 @@ void main() {
         foreach (i; 0..FRAME_SIZE) {
             float phase = (2.0f * PI * i) / FRAME_SIZE;
 
-            // Модулятор 1 (октавой выше)
-            //float mod1 = sin(phase * 2.0f) * (morph * 3.0f);
+            // float smpl = sin(pow(phase, 1 + 2 * morph));
+            float smpl = 0.0f;
 
-            // Модулятор 2 (на квинту через октаву, добавляет "металл" и злость)
-            //float mod2 = sin(phase * 3.0f + mod1) * (morph * 1.5f);
-
-            // Несущая волна (основной тон), фазу которой искривляют оба модулятора
-            float smpl = sin(phase);
-
-            smpl += sin(phase * 3) * sin(morph * 5 + 4);
-
-            smpl += sin(phase * 2) * sin(-morph);
-
-            //smpl += sin(phase * 5) * sin(morph * 2);
-
-            if (0.7f < morph && morph < 0.9f) {
-                smpl += sin(phase * 6) * sin((morph - 0.7f) / 0.2f);
-            }
-            
-            if (i > 100) {
-                //smpl += buffer[FRAME_SIZE * frame + i - 100];
+            foreach (harm; 1..20) {
+                smpl += sin(phase * harm + sin(phase * coef[harm][0]) * sin(morph * coef[harm][1]));
             }
 
             buffer[FRAME_SIZE * frame + i] = smpl;
+            mx = max(mx, smpl);
         }
     }
 
     saveWav("table.wav", buffer);
+    saveWt("table.wt", buffer);
     writeln("Samples: ", buffer.length);
+    writeln("Mx: ", mx);
 }
